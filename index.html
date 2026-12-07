@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatey</title>
+<style>
+  :root {
+    --sea:   #0e2733;   /* deep sea navy */
+    --sea2:  #14323f;
+    --wood:  #3a2817;
+    --parch: #e7d7b4;   /* parchment */
+    --parch2:#d8c396;
+    --ink:   #2a1f12;
+    --brass: #c8962c;   /* gold / brass */
+    --brass2:#e8c15a;
+    --rope:  #b89a5e;
+    --red:   #9e3b2e;
+    --faint: #6f5f45;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.4 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    color: var(--parch);
+    background:
+      radial-gradient(120% 90% at 50% -10%, #19404f 0%, var(--sea) 55%, #0a1c25 100%);
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  body.busy { cursor: progress; }
+  body.busy .apply { pointer-events: none; opacity: .5; }
+
+  /* ---- banner ---- */
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+    background: linear-gradient(180deg, #1b4150, #102a35);
+    border-bottom: 2px solid var(--brass);
+    box-shadow: 0 2px 10px rgba(0,0,0,.4);
+  }
+  .banner { height: 62px; width: auto; flex: none; border: 1px solid var(--brass); border-radius: 7px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .tabs { margin-left: auto; display: flex; gap: 6px; }
+  .tab {
+    font: inherit; font-size: 12px; letter-spacing: .05em; cursor: pointer;
+    padding: 6px 14px; color: var(--parch); background: transparent;
+    border: 1px solid var(--rope); border-radius: 4px 4px 0 0;
+  }
+  .tab.on { background: var(--brass); color: #231705; border-color: var(--brass2); font-weight: 700; }
+
+  /* ---- readout + search ---- */
+  .bar { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: rgba(0,0,0,.2); border-bottom: 1px solid rgba(184,154,94,.3); }
+  #readout { font-size: 12px; color: var(--parch2); }
+  .bar .lane { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--rope); }
+  select, input[type=number] {
+    font: inherit; font-size: 12px; color: var(--ink); background: var(--parch);
+    border: 1px solid var(--faint); border-radius: 3px; padding: 2px 5px;
+  }
+  #search { flex: 1; max-width: 220px; color: var(--ink); background: var(--parch); border: 1px solid var(--faint); border-radius: 3px; padding: 3px 7px; font: inherit; }
+
+  /* ---- panes ---- */
+  main { flex: 1; overflow: hidden; position: relative; }
+  .pane { position: absolute; inset: 0; overflow-y: auto; padding: 10px; display: none; }
+  .pane.on { display: block; }
+  .cat { margin-bottom: 12px; }
+  .cathead { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--brass2); margin: 2px 2px 7px; padding-bottom: 3px; border-bottom: 1px solid rgba(200,150,44,.35); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); grid-auto-rows: 114px; gap: 7px; }
+
+  .card {
+    background: linear-gradient(180deg, var(--parch), var(--parch2));
+    color: var(--ink); border: 1px solid #a98f5c; border-radius: 6px;
+    padding: 6px 8px; box-shadow: 0 1px 2px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.4);
+    display: flex; flex-direction: column; gap: 5px; height: 100%; overflow: hidden;
+  }
+  .card .title { display: flex; align-items: center; gap: 6px; }
+  .card .title .cname { flex: 1; font-weight: 700; font-size: 12.5px; color: #3a2a12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .params { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; align-content: start; }
+  .f { display: flex; flex-direction: column; gap: 1px; font-size: 9px; color: var(--faint); text-transform: uppercase; letter-spacing: .02em; min-width: 0; }
+  .f span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .f input, .card .f select { width: 100%; }
+  .card .f.wide select { width: 100%; min-width: 0; }
+  .apply {
+    font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+    padding: 3px 12px; color: #231705; border: 1px solid #7a5a16; border-radius: 4px;
+    background: linear-gradient(180deg, var(--brass2), var(--brass));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .apply:hover { filter: brightness(1.07); }
+  .apply.small { flex: none; padding: 2px 10px; font-size: 10px; }
+
+  /* ---- chain tab ---- */
+  .chainwrap { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+  .chainbar, .chainadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .chainbar .grp { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--rope); }
+  .chainbar .sp, .chainadd .sp { flex: 1; }
+  .hint2 { font-size: 11px; color: var(--rope); font-style: italic; }
+  .chainwork { display: flex; gap: 10px; align-items: stretch; flex: 1; min-height: 0; max-width: 860px; }
+  .palette { width: 172px; flex: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding-right: 2px; }
+  .palette .phead { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--rope); margin: 2px 0; }
+  .pchip {
+    padding: 6px 9px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); cursor: grab;
+    background: linear-gradient(180deg, var(--parch), var(--parch2)); border: 1px solid #a98f5c; border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25); user-select: none;
+  }
+  .pchip:hover { filter: brightness(1.04); }
+  .pchip:active { cursor: grabbing; }
+  .chainlane {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; overflow-y: auto;
+    padding: 9px; border: 2px dashed rgba(184,154,94,.45); border-radius: 9px; align-content: start;
+  }
+  .chainlane.drag { border-color: var(--brass); background: rgba(200,150,44,.07); }
+  .chainlane .empty { color: var(--rope); font-style: italic; text-align: center; margin: auto; }
+  .step {
+    display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 5px 9px;
+    background: linear-gradient(180deg, var(--parch), var(--parch2)); color: var(--ink);
+    border: 1px solid #a98f5c; border-radius: 7px; box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .step.dragging { opacity: .4; }
+  .step .grip { cursor: grab; color: var(--faint); font-size: 13px; }
+  .step .num { font-weight: 700; color: var(--brass); min-width: 14px; }
+  .step .nm { font-weight: 700; font-size: 13px; margin-right: 4px; }
+  .step .params { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .step .f { flex-direction: row; align-items: center; gap: 4px; }
+  .step .f input, .step .f select { width: 54px; }
+  .step .f.wide select { width: auto; min-width: 70px; max-width: 120px; }
+  .step .del { margin-left: auto; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: #e7d7b4; border: 1px solid #9a7f4e; border-radius: 4px; width: 22px; height: 20px; color: var(--red); }
+  .run { font-size: 13px; padding: 6px 22px; }
+  .btn { font: inherit; font-size: 11px; cursor: pointer; padding: 3px 10px; color: var(--parch); background: #1b4150; border: 1px solid var(--rope); border-radius: 4px; }
+  .btn:hover { background: #22505f; }
+
+  /* ---- status ---- */
+  footer { padding: 7px 14px; font-size: 12px; color: var(--parch2); background: rgba(0,0,0,.25); border-top: 1px solid rgba(184,154,94,.3); }
+  #status.bad { color: #f0a58f; }
+
+  /* ---- splash ---- */
+  #splash {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; cursor: pointer;
+    background: radial-gradient(120% 90% at 50% 20%, #1a4051, #0a1c25 75%);
+    opacity: 0; transition: opacity .4s;
+  }
+  #splash.ready { opacity: 1; }
+  #splash.gone { opacity: 0; pointer-events: none; }
+  #splash { padding: 0; }
+  #splash .art { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  #splash .hint { position: absolute; bottom: 18px; font-size: 12px; color: var(--brass2); letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+</style>
+</head>
+<body>
+  <div id="splash">
+    <img class="art" src="assets/AutomateySplash.jpg" alt="Automatey by EventField Audio">
+    <div class="hint">click to come aboard</div>
+  </div>
+
+  <header>
+    <img class="banner" src="assets/banner.png" alt="Automatey by EventField Audio">
+    <div class="tabs">
+      <button class="tab" data-tab="notes">MIDI Notes</button>
+      <button class="tab" data-tab="auto">Automation</button>
+      <button class="tab" data-tab="chain">Chain</button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <span id="readout">Connecting to LUNA…</span>
+    <input id="search" type="search" placeholder="Search transforms…" aria-label="Search transforms">
+    <span class="lane">lane
+      <select id="lane" aria-label="Automation lane">
+        <option value="gain">Volume</option>
+        <option value="pan">Pan</option>
+      </select>
+    </span>
+  </div>
+
+  <main>
+    <section class="pane" data-tab="notes"><div id="notes-list" style="display:contents"></div></section>
+    <section class="pane" data-tab="auto"><div id="auto-list" style="display:contents"></div></section>
+    <section class="pane" data-tab="chain">
+      <div class="chainwrap">
+        <div class="chainbar">
+          <span class="grp">chain of
+            <select id="chain-target" aria-label="Chain target"><option value="notes">MIDI notes</option><option value="auto">automation</option></select>
+          </span>
+          <span class="sp"></span>
+          <span class="grp">preset
+            <select id="preset-list" aria-label="Presets"><option value="">—</option></select>
+          </span>
+          <input id="preset-name" placeholder="name…" aria-label="Preset name" style="width:110px;color:var(--ink);background:var(--parch);border:1px solid var(--faint);border-radius:3px;padding:2px 5px;font:inherit;font-size:11px;">
+          <button class="btn" id="preset-save">Save</button>
+          <button class="btn" id="preset-del">Delete</button>
+          <button class="btn" id="preset-copy">Copy</button>
+          <button class="btn" id="preset-import">Import</button>
+          <button class="btn" id="preset-ssave" title="Store this chain inside the open LUNA session">To session</button>
+          <button class="btn" id="preset-sload" title="Load a chain stored in the open session">From session</button>
+        </div>
+        <div class="chainwork">
+          <div class="palette" id="chain-palette"></div>
+          <div class="chainlane" id="chain-steps"></div>
+        </div>
+        <div class="chainadd">
+          <span class="hint2">Drag a block from the left into the chain, and drag blocks to reorder. Double-click a block to add it to the end.</span>
+          <span class="sp"></span>
+          <button class="apply run" id="chain-run">Run chain</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer><span id="status">Loading…</span></footer>
+
+  <script src="vendor/luna.global.js"></script>
+  <script src="logic.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
